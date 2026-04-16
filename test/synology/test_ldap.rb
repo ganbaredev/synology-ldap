@@ -117,6 +117,20 @@ class TestUser < Minitest::Test
     assert_equal Date.new(1990, 3, 15), @user.birthday
   end
 
+  def test_group_names_extracts_cn_from_memberof
+    user = Synology::Ldap::User.new(ldap_attrs: @ldap_attrs.merge(
+      "memberof" => [
+        "cn=admins,cn=groups,dc=synology,dc=local",
+        "cn=developers,cn=groups,dc=synology,dc=local"
+      ]
+    ), client: nil)
+    assert_equal ["admins", "developers"], user.group_names
+  end
+
+  def test_group_names_returns_empty_array_when_no_groups
+    assert_equal [], @user.group_names
+  end
+
   def test_missing_attribute_returns_nil
     assert_nil @user.mobile_phone
   end

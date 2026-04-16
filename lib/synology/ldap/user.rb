@@ -44,8 +44,11 @@ module Synology
           Synology::Ldap.client.deactivated_users
         end
 
-        def find(name)
-          Synology::Ldap.client.find_user(name)
+        def find(name_or_id)
+          case name_or_id
+          when Integer then Synology::Ldap.client.find_user_by(ATTR_MAP[:id] => name_or_id.to_s)
+          when String then Synology::Ldap.client.find_user(name_or_id)
+          end
         end
 
         def find_by(attrs)
@@ -133,6 +136,10 @@ module Synology
       # Relationships
       def groups
         @client.groups_for_user(name)
+      end
+
+      def group_names
+        Array(@ldap_attrs["memberof"]).map { |dn| dn.split(",").first&.sub(/\Acn=/i, "") }
       end
 
       private
