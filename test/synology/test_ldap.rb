@@ -60,20 +60,23 @@ class TestUser < Minitest::Test
   def setup
     @ldap_attrs = {
       "dn" => ["uid=alice,cn=users,dc=synology,dc=local"],
+      "entryuuid" => ["550e8400-e29b-41d4-a716-446655440000"],
       "uid" => ["alice"],
-      "uidnumber" => ["1024"],
       "mail" => ["alice@example.com"],
       "gecos" => ["Alice Smith"],
       "title" => ["Engineer"],
       "departmentnumber" => ["Engineering"],
       "telephonenumber" => ["555-1234"],
-      "apple-birthday" => ["19900315000000Z"]
+      "apple-birthday" => ["19900315000000Z"],
+      "pwdchangedtime" => ["20230101120000Z"],
+      "createtimestamp" => ["20200601000000Z"],
+      "modifytimestamp" => ["20230101120000Z"]
     }
     @user = Synology::Ldap::User.new(ldap_attrs: @ldap_attrs, client: nil)
   end
 
-  def test_id_returns_integer
-    assert_equal 1024, @user.id
+  def test_uuid_returns_string
+    assert_equal "550e8400-e29b-41d4-a716-446655440000", @user.uuid
   end
 
   def test_name
@@ -117,6 +120,18 @@ class TestUser < Minitest::Test
     assert_equal Date.new(1990, 3, 15), @user.birthday
   end
 
+  def test_password_changed_at_parses_to_utc_time
+    assert_equal Time.utc(2023, 1, 1, 12, 0, 0), @user.password_changed_at
+  end
+
+  def test_created_at_parses_to_utc_time
+    assert_equal Time.utc(2020, 6, 1, 0, 0, 0), @user.created_at
+  end
+
+  def test_updated_at_parses_to_utc_time
+    assert_equal Time.utc(2023, 1, 1, 12, 0, 0), @user.updated_at
+  end
+
   def test_group_names_extracts_cn_from_memberof
     user = Synology::Ldap::User.new(ldap_attrs: @ldap_attrs.merge(
       "memberof" => [
@@ -137,12 +152,13 @@ class TestUser < Minitest::Test
 
   def test_ldap_attrs_exposes_raw_values
     assert_equal ["alice"], @user.ldap_attrs["uid"]
-    assert_equal ["1024"], @user.ldap_attrs["uidnumber"]
+    assert_equal ["550e8400-e29b-41d4-a716-446655440000"], @user.ldap_attrs["entryuuid"]
   end
 
   def test_attr_map_covers_all_find_by_keys
     Synology::Ldap::User::ATTR_MAP.each_key do |key|
-      assert_respond_to @user, key
+      assert @user.respond_to?(key) || @user.respond_to?(:"#{key}?"),
+        "Expected user to respond to #{key} or #{key}?"
     end
   end
 end
@@ -151,16 +167,26 @@ class TestGroup < Minitest::Test
   def setup
     @ldap_attrs = {
       "dn" => ["cn=admins,cn=groups,dc=synology,dc=local"],
+      "entryuuid" => ["660e8400-e29b-41d4-a716-446655440000"],
       "cn" => ["admins"],
-      "gidnumber" => ["513"],
       "description" => ["Administrators"],
-      "memberuid" => ["alice", "bob"]
+      "memberuid" => ["alice", "bob"],
+      "createtimestamp" => ["20200601000000Z"],
+      "modifytimestamp" => ["20230101120000Z"]
     }
     @group = Synology::Ldap::Group.new(ldap_attrs: @ldap_attrs, client: nil)
   end
 
-  def test_id_returns_integer
-    assert_equal 513, @group.id
+  def test_uuid_returns_string
+    assert_equal "660e8400-e29b-41d4-a716-446655440000", @group.uuid
+  end
+
+  def test_created_at_parses_to_utc_time
+    assert_equal Time.utc(2020, 6, 1, 0, 0, 0), @group.created_at
+  end
+
+  def test_updated_at_parses_to_utc_time
+    assert_equal Time.utc(2023, 1, 1, 12, 0, 0), @group.updated_at
   end
 
   def test_name
@@ -231,8 +257,8 @@ class TestGroup < Minitest::Test
 end
 
 class TestUserAttrMap < Minitest::Test
-  def test_id_maps_to_uidnumber
-    assert_equal "uidNumber", Synology::Ldap::User::ATTR_MAP[:id]
+  def test_uuid_maps_to_entryuuid
+    assert_equal "entryUUID", Synology::Ldap::User::ATTR_MAP[:uuid]
   end
 
   def test_name_maps_to_uid
@@ -249,8 +275,8 @@ class TestUserAttrMap < Minitest::Test
 end
 
 class TestGroupAttrMap < Minitest::Test
-  def test_id_maps_to_gidnumber
-    assert_equal "gidNumber", Synology::Ldap::Group::ATTR_MAP[:id]
+  def test_uuid_maps_to_entryuuid
+    assert_equal "entryUUID", Synology::Ldap::Group::ATTR_MAP[:uuid]
   end
 
   def test_name_maps_to_cn

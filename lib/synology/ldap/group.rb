@@ -2,20 +2,15 @@
 
 module Synology
   module Ldap
-    class Group
-      # Maps Ruby attribute symbols to LDAP attribute names for find_by filters.
+    class Group < Entry
       ATTR_MAP = {
-        id: "gidNumber",
+        uuid: "entryUUID",
+        dn: "dn",
         name: "cn",
-        description: "description"
+        description: "description",
+        created_at: "createTimestamp",
+        updated_at: "modifyTimestamp"
       }.freeze
-
-      attr_reader :ldap_attrs
-
-      def initialize(ldap_attrs:, client:)
-        @ldap_attrs = ldap_attrs
-        @client = client
-      end
 
       # Class methods — delegate to the configured module-level client
       class << self
@@ -23,39 +18,39 @@ module Synology
           Synology::Ldap.client.all_groups
         end
 
-        def find(name_or_id)
-          case name_or_id
-          when Integer then Synology::Ldap.client.find_group_by(ATTR_MAP[:id] => name_or_id.to_s)
-          when String then Synology::Ldap.client.find_group(name_or_id)
-          end
+        def find(name)
+          Synology::Ldap.client.find_group(name)
         end
 
         def find_by(attrs)
-          Synology::Ldap.client.find_group_by(map_attrs(attrs))
-        end
-
-        private
-
-        def map_attrs(attrs)
-          attrs.transform_keys { |key| ATTR_MAP.fetch(key.to_sym, key.to_s) }
+          ldap_attrs = to_ldap_attrs(attrs)
+          Synology::Ldap.client.find_group_by(ldap_attrs)
         end
       end
 
       # Attributes
-      def id
-        attr("gidnumber")&.to_i
-      end
-
-      def name
-        attr("cn")
-      end
-
-      def description
-        attr("description")
+      def uuid
+        ldap_attr(:uuid)
       end
 
       def dn
-        attr("dn")
+        ldap_attr(:dn)
+      end
+
+      def name
+        ldap_attr(:name)
+      end
+
+      def description
+        ldap_attr(:description)
+      end
+
+      def created_at
+        parse_time(ldap_attr(:created_at))
+      end
+
+      def updated_at
+        parse_time(ldap_attr(:updated_at))
       end
 
       # Relationships
@@ -84,10 +79,6 @@ module Synology
       end
 
       private
-
-      def attr(ldap_name)
-        @ldap_attrs[ldap_name]&.first
-      end
 
       def group_dn?(dn_value)
         dn_value.to_s.match?(/cn=groups/i)

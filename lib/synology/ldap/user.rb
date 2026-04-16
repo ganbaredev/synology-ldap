@@ -1,14 +1,11 @@
 # frozen_string_literal: true
 
-require "date"
-
 module Synology
   module Ldap
-    class User
-      # Maps Ruby attribute symbols to LDAP attribute names for find_by filters.
-      # Keys are lowercase because net-ldap normalizes all attribute names to lowercase.
+    class User < Entry
       ATTR_MAP = {
-        id: "uidNumber",
+        uuid: "entryUUID",
+        dn: "dn",
         name: "uid",
         email: "mail",
         description: "gecos",
@@ -20,15 +17,12 @@ module Synology
         home_phone: "homePhone",
         mobile_phone: "mobile",
         address: "postalAddress",
-        birthday: "apple-birthday"
+        birthday: "apple-birthday",
+        deactivated: "shadowExpire",
+        password_changed_at: "pwdChangedTime",
+        created_at: "createTimestamp",
+        updated_at: "modifyTimestamp"
       }.freeze
-
-      attr_reader :ldap_attrs
-
-      def initialize(ldap_attrs:, client:)
-        @ldap_attrs = ldap_attrs
-        @client = client
-      end
 
       # Class methods — delegate to the configured module-level client
       class << self
@@ -44,93 +38,91 @@ module Synology
           Synology::Ldap.client.deactivated_users
         end
 
-        def find(name_or_id)
-          case name_or_id
-          when Integer then Synology::Ldap.client.find_user_by(ATTR_MAP[:id] => name_or_id.to_s)
-          when String then Synology::Ldap.client.find_user(name_or_id)
-          end
+        def find(name)
+          Synology::Ldap.client.find_user(name)
         end
 
         def find_by(attrs)
-          Synology::Ldap.client.find_user_by(map_attrs(attrs))
+          ldap_attrs = to_ldap_attrs(attrs)
+          Synology::Ldap.client.find_user_by(ldap_attrs)
         end
 
         def authenticate(name, password)
           Synology::Ldap.client.authenticate(name, password)
         end
-
-        private
-
-        def map_attrs(attrs)
-          attrs.transform_keys { |key| ATTR_MAP.fetch(key.to_sym, key.to_s) }
-        end
       end
 
-      # Confirmed attributes (from Synology admin guide)
-      def id
-        attr("uidnumber")&.to_i
-      end
-
-      def name
-        attr("uid")
-      end
-
-      def email
-        attr("mail")
-      end
-
-      def description
-        attr("gecos")
+      # Attributes
+      def uuid
+        ldap_attr(:uuid)
       end
 
       def dn
-        attr("dn")
+        ldap_attr(:dn)
       end
 
-      # Extended attributes — Synology "More info" tab (inetOrgPerson)
-      # Attribute names to be confirmed against a real Synology instance via ldap_attrs.
+      def name
+        ldap_attr(:name)
+      end
+
+      def description
+        ldap_attr(:description)
+      end
+
+      def email
+        ldap_attr(:email)
+      end
+
       def title
-        attr("title")
+        ldap_attr(:title)
       end
 
       def department
-        attr("departmentnumber")
+        ldap_attr(:department)
       end
 
       def employee_number
-        attr("employeenumber")
+        ldap_attr(:employee_number)
       end
 
       def employee_type
-        attr("employeetype")
+        ldap_attr(:employee_type)
       end
 
       def work_phone
-        attr("telephonenumber")
+        ldap_attr(:work_phone)
       end
 
       def home_phone
-        attr("homephone")
+        ldap_attr(:home_phone)
       end
 
       def mobile_phone
-        attr("mobile")
+        ldap_attr(:mobile_phone)
       end
 
       def address
-        attr("postaladdress")
-      end
-
-      def deactivated?
-        attr("shadowexpire") == "1"
+        ldap_attr(:address)
       end
 
       def birthday
-        raw = attr("apple-birthday")
-        return nil unless raw
-        Date.strptime(raw, "%Y%m%d%H%M%SZ")
-      rescue Date::Error
-        nil
+        parse_date(ldap_attr(:birthday))
+      end
+
+      def deactivated?
+        ldap_attr(:deactivated) == "1"
+      end
+
+      def password_changed_at
+        parse_time(ldap_attr(:password_changed_at))
+      end
+
+      def created_at
+        parse_time(ldap_attr(:created_at))
+      end
+
+      def updated_at
+        parse_time(ldap_attr(:updated_at))
       end
 
       # Relationships
@@ -140,12 +132,6 @@ module Synology
 
       def group_names
         Array(@ldap_attrs["memberof"]).map { |dn| dn.split(",").first&.sub(/\Acn=/i, "") }
-      end
-
-      private
-
-      def attr(ldap_name)
-        @ldap_attrs[ldap_name]&.first
       end
     end
   end
