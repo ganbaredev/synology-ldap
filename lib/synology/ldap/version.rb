@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Synology
-  module Ldap
+  module LDAP
     VERSION = "0.1.0"
   end
 end

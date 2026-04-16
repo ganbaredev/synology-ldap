@@ -4,55 +4,55 @@ require "test_helper"
 
 class TestVersion < Minitest::Test
   def test_version_is_defined
-    refute_nil Synology::Ldap::VERSION
+    refute_nil Synology::LDAP::VERSION
   end
 end
 
 class TestConfiguration < Minitest::Test
   def setup
-    Synology::Ldap.reset!
+    Synology::LDAP.reset!
   end
 
   def test_defaults
-    config = Synology::Ldap::Configuration.new
+    config = Synology::LDAP::Configuration.new
     assert_equal 389, config.port
     assert_equal false, config.tls
   end
 
   def test_tls_true_sets_port_to_636
-    config = Synology::Ldap::Configuration.new
+    config = Synology::LDAP::Configuration.new
     config.tls = true
     assert_equal 636, config.port
     assert_equal true, config.tls
   end
 
   def test_explicit_port_not_overridden_when_tls_enabled
-    config = Synology::Ldap::Configuration.new
+    config = Synology::LDAP::Configuration.new
     config.port = 1389
     config.tls = true
     assert_equal 1389, config.port
   end
 
   def test_configure_block_sets_configuration
-    Synology::Ldap.configure do |c|
+    Synology::LDAP.configure do |c|
       c.host = "nas.local"
       c.base_dn = "dc=synology,dc=local"
     end
-    assert_equal "nas.local", Synology::Ldap.configuration.host
-    assert_equal "dc=synology,dc=local", Synology::Ldap.configuration.base_dn
+    assert_equal "nas.local", Synology::LDAP.configuration.host
+    assert_equal "dc=synology,dc=local", Synology::LDAP.configuration.base_dn
   end
 
   def test_configure_resets_client
-    Synology::Ldap.configure do |c|
+    Synology::LDAP.configure do |c|
       c.host = "nas1.local"
       c.base_dn = "dc=a,dc=local"
     end
-    _first_client = Synology::Ldap.client
-    Synology::Ldap.configure do |c|
+    _first_client = Synology::LDAP.client
+    Synology::LDAP.configure do |c|
       c.host = "nas2.local"
       c.base_dn = "dc=b,dc=local"
     end
-    assert_equal "nas2.local", Synology::Ldap.configuration.host
+    assert_equal "nas2.local", Synology::LDAP.configuration.host
   end
 end
 
@@ -72,7 +72,7 @@ class TestUser < Minitest::Test
       "createtimestamp" => ["20200601000000Z"],
       "modifytimestamp" => ["20230101120000Z"]
     }
-    @user = Synology::Ldap::User.new(ldap_attrs: @ldap_attrs, client: nil)
+    @user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs, client: nil)
   end
 
   def test_uuid_returns_string
@@ -112,7 +112,7 @@ class TestUser < Minitest::Test
   end
 
   def test_deactivated_true_when_shadowexpire_is_1
-    user = Synology::Ldap::User.new(ldap_attrs: @ldap_attrs.merge("shadowexpire" => ["1"]), client: nil)
+    user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs.merge("shadowexpire" => ["1"]), client: nil)
     assert_equal true, user.deactivated?
   end
 
@@ -133,7 +133,7 @@ class TestUser < Minitest::Test
   end
 
   def test_group_names_extracts_cn_from_memberof
-    user = Synology::Ldap::User.new(ldap_attrs: @ldap_attrs.merge(
+    user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs.merge(
       "memberof" => [
         "cn=admins,cn=groups,dc=synology,dc=local",
         "cn=developers,cn=groups,dc=synology,dc=local"
@@ -156,7 +156,7 @@ class TestUser < Minitest::Test
   end
 
   def test_attr_map_covers_all_find_by_keys
-    Synology::Ldap::User::ATTR_MAP.each_key do |key|
+    Synology::LDAP::User::ATTR_MAP.each_key do |key|
       assert @user.respond_to?(key) || @user.respond_to?(:"#{key}?"),
         "Expected user to respond to #{key} or #{key}?"
     end
@@ -174,7 +174,7 @@ class TestGroup < Minitest::Test
       "createtimestamp" => ["20200601000000Z"],
       "modifytimestamp" => ["20230101120000Z"]
     }
-    @group = Synology::Ldap::Group.new(ldap_attrs: @ldap_attrs, client: nil)
+    @group = Synology::LDAP::Group.new(ldap_attrs: @ldap_attrs, client: nil)
   end
 
   def test_uuid_returns_string
@@ -212,7 +212,7 @@ class TestGroup < Minitest::Test
         "cn=developers,cn=groups,dc=synology,dc=local"
       ]
     )
-    group = Synology::Ldap::Group.new(ldap_attrs: ldap_attrs, client: nil)
+    group = Synology::LDAP::Group.new(ldap_attrs: ldap_attrs, client: nil)
 
     mock_client = Minitest::Mock.new
     mock_client.expect(:find_group, nil, ["developers"])
@@ -223,7 +223,7 @@ class TestGroup < Minitest::Test
   end
 
   def test_subgroup_names_extracts_cn_from_member_dns
-    group = Synology::Ldap::Group.new(ldap_attrs: @ldap_attrs.merge(
+    group = Synology::LDAP::Group.new(ldap_attrs: @ldap_attrs.merge(
       "member" => [
         "uid=alice,cn=users,dc=synology,dc=local",
         "cn=developers,cn=groups,dc=synology,dc=local"
@@ -237,7 +237,7 @@ class TestGroup < Minitest::Test
   end
 
   def test_parent_group_names_extracts_cn_from_memberof
-    group = Synology::Ldap::Group.new(ldap_attrs: @ldap_attrs.merge(
+    group = Synology::LDAP::Group.new(ldap_attrs: @ldap_attrs.merge(
       "memberof" => ["cn=staff,cn=groups,dc=synology,dc=local"]
     ), client: nil)
     assert_equal ["staff"], group.parent_group_names
@@ -251,35 +251,35 @@ class TestGroup < Minitest::Test
     ldap_attrs = @ldap_attrs.merge(
       "member" => ["uid=alice,cn=users,dc=synology,dc=local"]
     )
-    group = Synology::Ldap::Group.new(ldap_attrs: ldap_attrs, client: nil)
+    group = Synology::LDAP::Group.new(ldap_attrs: ldap_attrs, client: nil)
     assert_equal [], group.subgroups
   end
 end
 
 class TestUserAttrMap < Minitest::Test
   def test_uuid_maps_to_entryuuid
-    assert_equal "entryUUID", Synology::Ldap::User::ATTR_MAP[:uuid]
+    assert_equal "entryUUID", Synology::LDAP::User::ATTR_MAP[:uuid]
   end
 
   def test_name_maps_to_uid
-    assert_equal "uid", Synology::Ldap::User::ATTR_MAP[:name]
+    assert_equal "uid", Synology::LDAP::User::ATTR_MAP[:name]
   end
 
   def test_email_maps_to_mail
-    assert_equal "mail", Synology::Ldap::User::ATTR_MAP[:email]
+    assert_equal "mail", Synology::LDAP::User::ATTR_MAP[:email]
   end
 
   def test_description_maps_to_gecos
-    assert_equal "gecos", Synology::Ldap::User::ATTR_MAP[:description]
+    assert_equal "gecos", Synology::LDAP::User::ATTR_MAP[:description]
   end
 end
 
 class TestGroupAttrMap < Minitest::Test
   def test_uuid_maps_to_entryuuid
-    assert_equal "entryUUID", Synology::Ldap::Group::ATTR_MAP[:uuid]
+    assert_equal "entryUUID", Synology::LDAP::Group::ATTR_MAP[:uuid]
   end
 
   def test_name_maps_to_cn
-    assert_equal "cn", Synology::Ldap::Group::ATTR_MAP[:name]
+    assert_equal "cn", Synology::LDAP::Group::ATTR_MAP[:name]
   end
 end

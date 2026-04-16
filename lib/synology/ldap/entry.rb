@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Synology
-  module Ldap
+  module LDAP
     class Entry
       ATTR_MAP = {}.freeze
 

@@ -8,11 +8,12 @@ module Synology; end
 loader = Zeitwerk::Loader.new
 loader.tag = "synology-ldap"
 loader.inflector = Zeitwerk::GemInflector.new(__FILE__)
+loader.inflector.inflect("ldap" => "LDAP")
 loader.push_dir(File.dirname(__FILE__), namespace: Synology)
 loader.setup
 
 module Synology
-  module Ldap
+  module LDAP
     class Error < StandardError; end
 
     class << self

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Synology
-  module Ldap
+  module LDAP
     class User < Entry
       ATTR_MAP = {
         uuid: "entryUUID",
@@ -27,28 +27,28 @@ module Synology
       # Class methods — delegate to the configured module-level client
       class << self
         def all
-          Synology::Ldap.client.all_users
+          Synology::LDAP.client.all_users
         end
 
         def active
-          Synology::Ldap.client.active_users
+          Synology::LDAP.client.active_users
         end
 
         def deactivated
-          Synology::Ldap.client.deactivated_users
+          Synology::LDAP.client.deactivated_users
         end
 
         def find(name)
-          Synology::Ldap.client.find_user(name)
+          Synology::LDAP.client.find_user(name)
         end
 
         def find_by(attrs)
           ldap_attrs = to_ldap_attrs(attrs)
-          Synology::Ldap.client.find_user_by(ldap_attrs)
+          Synology::LDAP.client.find_user_by(ldap_attrs)
         end
 
         def authenticate(name, password)
-          Synology::Ldap.client.authenticate(name, password)
+          Synology::LDAP.client.authenticate(name, password)
         end
       end
 

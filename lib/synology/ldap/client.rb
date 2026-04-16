@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Synology
-  module Ldap
+  module LDAP
     class Client
       def initialize(host:, base_dn:, port: 389, tls: false, bind_dn: nil, bind_password: nil)
         @host = host

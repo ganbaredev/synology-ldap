@@ -4,7 +4,7 @@ require "date"
 require "time"
 
 module Synology
-  module Ldap
+  module LDAP
     module AttributeParsing
       private
 

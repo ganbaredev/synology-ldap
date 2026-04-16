@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Synology
-  module Ldap
+  module LDAP
     class Group < Entry
       ATTR_MAP = {
         uuid: "entryUUID",
@@ -15,16 +15,16 @@ module Synology
       # Class methods — delegate to the configured module-level client
       class << self
         def all
-          Synology::Ldap.client.all_groups
+          Synology::LDAP.client.all_groups
         end
 
         def find(name)
-          Synology::Ldap.client.find_group(name)
+          Synology::LDAP.client.find_group(name)
         end
 
         def find_by(attrs)
           ldap_attrs = to_ldap_attrs(attrs)
-          Synology::Ldap.client.find_group_by(ldap_attrs)
+          Synology::LDAP.client.find_group_by(ldap_attrs)
         end
       end
 

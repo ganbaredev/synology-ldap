@@ -4,7 +4,7 @@ require_relative "lib/synology/ldap/version"
 
 Gem::Specification.new do |spec|
   spec.name = "synology-ldap"
-  spec.version = Synology::Ldap::VERSION
+  spec.version = Synology::LDAP::VERSION
   spec.authors = ["Lee Hericks"]
   spec.email = ["lee.hericks@me.com"]
 
@@ -34,7 +34,4 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency "net-ldap", "~> 0.20"
   spec.add_dependency "zeitwerk", "~> 2.7", ">= 2.7.5"
-
-  # For more information and examples about making a new gem, check out our
-  # guide at: https://bundler.io/guides/creating_gem.html
 end

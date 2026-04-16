@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Synology
-  module Ldap
+  module LDAP
     class Configuration
       attr_accessor :host, :base_dn, :bind_dn, :bind_password
       attr_reader :port, :tls
