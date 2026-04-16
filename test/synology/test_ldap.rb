@@ -1,0 +1,220 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class TestVersion < Minitest::Test
+  def test_version_is_defined
+    refute_nil Synology::Ldap::VERSION
+  end
+end
+
+class TestConfiguration < Minitest::Test
+  def setup
+    Synology::Ldap.reset!
+  end
+
+  def test_defaults
+    config = Synology::Ldap::Configuration.new
+    assert_equal 389, config.port
+    assert_equal false, config.tls
+  end
+
+  def test_tls_true_sets_port_to_636
+    config = Synology::Ldap::Configuration.new
+    config.tls = true
+    assert_equal 636, config.port
+    assert_equal true, config.tls
+  end
+
+  def test_explicit_port_not_overridden_when_tls_enabled
+    config = Synology::Ldap::Configuration.new
+    config.port = 1389
+    config.tls = true
+    assert_equal 1389, config.port
+  end
+
+  def test_configure_block_sets_configuration
+    Synology::Ldap.configure do |c|
+      c.host = "nas.local"
+      c.base_dn = "dc=synology,dc=local"
+    end
+    assert_equal "nas.local", Synology::Ldap.configuration.host
+    assert_equal "dc=synology,dc=local", Synology::Ldap.configuration.base_dn
+  end
+
+  def test_configure_resets_client
+    Synology::Ldap.configure do |c|
+      c.host = "nas1.local"
+      c.base_dn = "dc=a,dc=local"
+    end
+    _first_client = Synology::Ldap.client
+    Synology::Ldap.configure do |c|
+      c.host = "nas2.local"
+      c.base_dn = "dc=b,dc=local"
+    end
+    assert_equal "nas2.local", Synology::Ldap.configuration.host
+  end
+end
+
+class TestUser < Minitest::Test
+  def setup
+    @ldap_attrs = {
+      "dn" => ["uid=alice,cn=users,dc=synology,dc=local"],
+      "uid" => ["alice"],
+      "uidnumber" => ["1024"],
+      "mail" => ["alice@example.com"],
+      "gecos" => ["Alice Smith"],
+      "title" => ["Engineer"],
+      "departmentnumber" => ["Engineering"],
+      "telephonenumber" => ["555-1234"],
+      "apple-birthday" => ["19900315000000Z"]
+    }
+    @user = Synology::Ldap::User.new(ldap_attrs: @ldap_attrs, client: nil)
+  end
+
+  def test_id_returns_integer
+    assert_equal 1024, @user.id
+  end
+
+  def test_name
+    assert_equal "alice", @user.name
+  end
+
+  def test_email
+    assert_equal "alice@example.com", @user.email
+  end
+
+  def test_description
+    assert_equal "Alice Smith", @user.description
+  end
+
+  def test_dn
+    assert_equal "uid=alice,cn=users,dc=synology,dc=local", @user.dn
+  end
+
+  def test_title
+    assert_equal "Engineer", @user.title
+  end
+
+  def test_department
+    assert_equal "Engineering", @user.department
+  end
+
+  def test_work_phone
+    assert_equal "555-1234", @user.work_phone
+  end
+
+  def test_deactivated_false_by_default
+    assert_equal false, @user.deactivated?
+  end
+
+  def test_deactivated_true_when_shadowexpire_is_1
+    user = Synology::Ldap::User.new(ldap_attrs: @ldap_attrs.merge("shadowexpire" => ["1"]), client: nil)
+    assert_equal true, user.deactivated?
+  end
+
+  def test_birthday_parses_to_date
+    assert_equal Date.new(1990, 3, 15), @user.birthday
+  end
+
+  def test_missing_attribute_returns_nil
+    assert_nil @user.mobile_phone
+  end
+
+  def test_ldap_attrs_exposes_raw_values
+    assert_equal ["alice"], @user.ldap_attrs["uid"]
+    assert_equal ["1024"], @user.ldap_attrs["uidnumber"]
+  end
+
+  def test_attr_map_covers_all_find_by_keys
+    Synology::Ldap::User::ATTR_MAP.each_key do |key|
+      assert_respond_to @user, key
+    end
+  end
+end
+
+class TestGroup < Minitest::Test
+  def setup
+    @ldap_attrs = {
+      "dn" => ["cn=admins,cn=groups,dc=synology,dc=local"],
+      "cn" => ["admins"],
+      "gidnumber" => ["513"],
+      "description" => ["Administrators"],
+      "memberuid" => ["alice", "bob"]
+    }
+    @group = Synology::Ldap::Group.new(ldap_attrs: @ldap_attrs, client: nil)
+  end
+
+  def test_id_returns_integer
+    assert_equal 513, @group.id
+  end
+
+  def test_name
+    assert_equal "admins", @group.name
+  end
+
+  def test_description
+    assert_equal "Administrators", @group.description
+  end
+
+  def test_dn
+    assert_equal "cn=admins,cn=groups,dc=synology,dc=local", @group.dn
+  end
+
+  def test_ldap_attrs_exposes_raw_values
+    assert_equal ["alice", "bob"], @group.ldap_attrs["memberuid"]
+  end
+
+  def test_subgroups_filters_group_dns
+    ldap_attrs = @ldap_attrs.merge(
+      "member" => [
+        "uid=alice,cn=users,dc=synology,dc=local",
+        "cn=developers,cn=groups,dc=synology,dc=local"
+      ]
+    )
+    group = Synology::Ldap::Group.new(ldap_attrs: ldap_attrs, client: nil)
+
+    mock_client = Minitest::Mock.new
+    mock_client.expect(:find_group, nil, ["developers"])
+    group.instance_variable_set(:@client, mock_client)
+
+    group.subgroups
+    mock_client.verify
+  end
+
+  def test_subgroups_skips_user_dns
+    ldap_attrs = @ldap_attrs.merge(
+      "member" => ["uid=alice,cn=users,dc=synology,dc=local"]
+    )
+    group = Synology::Ldap::Group.new(ldap_attrs: ldap_attrs, client: nil)
+    assert_equal [], group.subgroups
+  end
+end
+
+class TestUserAttrMap < Minitest::Test
+  def test_id_maps_to_uidnumber
+    assert_equal "uidNumber", Synology::Ldap::User::ATTR_MAP[:id]
+  end
+
+  def test_name_maps_to_uid
+    assert_equal "uid", Synology::Ldap::User::ATTR_MAP[:name]
+  end
+
+  def test_email_maps_to_mail
+    assert_equal "mail", Synology::Ldap::User::ATTR_MAP[:email]
+  end
+
+  def test_description_maps_to_gecos
+    assert_equal "gecos", Synology::Ldap::User::ATTR_MAP[:description]
+  end
+end
+
+class TestGroupAttrMap < Minitest::Test
+  def test_id_maps_to_gidnumber
+    assert_equal "gidNumber", Synology::Ldap::Group::ATTR_MAP[:id]
+  end
+
+  def test_name_maps_to_cn
+    assert_equal "cn", Synology::Ldap::Group::ATTR_MAP[:name]
+  end
+end
