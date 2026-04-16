@@ -196,6 +196,31 @@ class TestGroup < Minitest::Test
     mock_client.verify
   end
 
+  def test_subgroup_names_extracts_cn_from_member_dns
+    group = Synology::Ldap::Group.new(ldap_attrs: @ldap_attrs.merge(
+      "member" => [
+        "uid=alice,cn=users,dc=synology,dc=local",
+        "cn=developers,cn=groups,dc=synology,dc=local"
+      ]
+    ), client: nil)
+    assert_equal ["developers"], group.subgroup_names
+  end
+
+  def test_subgroup_names_returns_empty_array_when_no_subgroups
+    assert_equal [], @group.subgroup_names
+  end
+
+  def test_parent_group_names_extracts_cn_from_memberof
+    group = Synology::Ldap::Group.new(ldap_attrs: @ldap_attrs.merge(
+      "memberof" => ["cn=staff,cn=groups,dc=synology,dc=local"]
+    ), client: nil)
+    assert_equal ["staff"], group.parent_group_names
+  end
+
+  def test_parent_group_names_returns_empty_array_when_no_parent_groups
+    assert_equal [], @group.parent_group_names
+  end
+
   def test_subgroups_skips_user_dns
     ldap_attrs = @ldap_attrs.merge(
       "member" => ["uid=alice,cn=users,dc=synology,dc=local"]

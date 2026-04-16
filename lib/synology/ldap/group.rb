@@ -23,8 +23,11 @@ module Synology
           Synology::Ldap.client.all_groups
         end
 
-        def find(name)
-          Synology::Ldap.client.find_group(name)
+        def find(name_or_id)
+          case name_or_id
+          when Integer then Synology::Ldap.client.find_group_by(ATTR_MAP[:id] => name_or_id.to_s)
+          when String then Synology::Ldap.client.find_group(name_or_id)
+          end
         end
 
         def find_by(attrs)
@@ -68,6 +71,16 @@ module Synology
 
       def parent_groups
         @client.groups_containing_group(dn)
+      end
+
+      def subgroup_names
+        Array(@ldap_attrs["member"])
+          .select { |member_dn| group_dn?(member_dn) }
+          .map { |member_dn| cn_from_dn(member_dn) }
+      end
+
+      def parent_group_names
+        Array(@ldap_attrs["memberof"]).map { |dn| dn.split(",").first&.sub(/\Acn=/i, "") }
       end
 
       private
