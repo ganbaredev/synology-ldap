@@ -155,6 +155,27 @@ class TestUser < Minitest::Test
     assert_equal ["550e8400-e29b-41d4-a716-446655440000"], @user.ldap_attrs["entryuuid"]
   end
 
+  def test_authenticate_returns_nil_for_deactivated_user
+    deactivated_attrs = @ldap_attrs.merge("shadowexpire" => ["1"])
+    mock_client = Minitest::Mock.new
+    mock_client.expect(:authenticate, Synology::LDAP::User.new(ldap_attrs: deactivated_attrs, client: nil), ["alice", "secret"])
+    Synology::LDAP.instance_variable_set(:@client, mock_client)
+    assert_nil Synology::LDAP::User.authenticate("alice", "secret")
+    mock_client.verify
+  ensure
+    Synology::LDAP.reset!
+  end
+
+  def test_authenticate_returns_user_for_active_user
+    mock_client = Minitest::Mock.new
+    mock_client.expect(:authenticate, Synology::LDAP::User.new(ldap_attrs: @ldap_attrs, client: nil), ["alice", "secret"])
+    Synology::LDAP.instance_variable_set(:@client, mock_client)
+    refute_nil Synology::LDAP::User.authenticate("alice", "secret")
+    mock_client.verify
+  ensure
+    Synology::LDAP.reset!
+  end
+
   def test_attr_map_covers_all_find_by_keys
     Synology::LDAP::User::ATTR_MAP.each_key do |key|
       assert @user.respond_to?(key) || @user.respond_to?(:"#{key}?"),

@@ -48,7 +48,8 @@ module Synology
         end
 
         def authenticate(name, password)
-          Synology::LDAP.client.authenticate(name, password)
+          user = Synology::LDAP.client.authenticate(name, password)
+          user&.deactivated? ? nil : user
         end
       end
 
