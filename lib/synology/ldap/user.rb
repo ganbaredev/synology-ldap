@@ -148,6 +148,19 @@ module Synology
       def group_names
         Array(@ldap_attrs["memberof"]).map { |dn| dn.split(",").first&.sub(/\Acn=/i, "") }
       end
+
+      # Actions
+
+      def change_password!(old_password, new_password)
+        result = Synology::LDAP.client.change_password(name, old_password, new_password)
+        result ? reload! : false
+      end
+
+      def reload!
+        fresh = @client.find_user(name)
+        @ldap_attrs = fresh.ldap_attrs if fresh
+        self
+      end
     end
   end
 end

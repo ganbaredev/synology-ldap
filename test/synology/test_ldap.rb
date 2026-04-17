@@ -113,7 +113,7 @@ class TestUser < Minitest::Test
   end
 
   def test_deactivated_false_when_shadowexpire_absent
-    user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs.reject { |k, _| k == "shadowexpire" }, client: nil)
+    user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs.except("shadowexpire"), client: nil)
     assert_equal false, user.deactivated?
   end
 
@@ -169,6 +169,52 @@ class TestUser < Minitest::Test
 
   def test_updated_at_parses_to_utc_time
     assert_equal Time.utc(2023, 1, 1, 12, 0, 0), @user.updated_at
+  end
+
+  def test_instance_change_password_returns_false_on_failure
+    mock_client = Minitest::Mock.new
+    mock_client.expect(:change_password, false, ["alice", "old", "new"])
+    Synology::LDAP.instance_variable_set(:@client, mock_client)
+    assert_equal false, @user.change_password!("old", "new")
+    mock_client.verify
+  ensure
+    Synology::LDAP.reset!
+  end
+
+  def test_instance_change_password_reloads_and_returns_self_on_success
+    fresh_attrs = @ldap_attrs.merge("pwdchangedtime" => ["20260101000000Z"])
+    fresh_user = Synology::LDAP::User.new(ldap_attrs: fresh_attrs, client: nil)
+    mock_client = Minitest::Mock.new
+    mock_client.expect(:change_password, true, ["alice", "old", "new"])
+    mock_client.expect(:find_user, fresh_user, ["alice"])
+    @user.instance_variable_set(:@client, mock_client)
+    Synology::LDAP.instance_variable_set(:@client, mock_client)
+    result = @user.change_password!("old", "new")
+    assert_same @user, result
+    assert_equal Time.utc(2026, 1, 1, 0, 0, 0), @user.password_changed_at
+    mock_client.verify
+  ensure
+    Synology::LDAP.reset!
+  end
+
+  def test_reload_updates_ldap_attrs
+    fresh_attrs = @ldap_attrs.merge("mail" => ["newalice@example.com"])
+    fresh_user = Synology::LDAP::User.new(ldap_attrs: fresh_attrs, client: nil)
+    mock_client = Minitest::Mock.new
+    mock_client.expect(:find_user, fresh_user, ["alice"])
+    @user.instance_variable_set(:@client, mock_client)
+    @user.reload!
+    assert_equal "newalice@example.com", @user.email
+    mock_client.verify
+  end
+
+  def test_reload_returns_self
+    fresh_user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs, client: nil)
+    mock_client = Minitest::Mock.new
+    mock_client.expect(:find_user, fresh_user, ["alice"])
+    @user.instance_variable_set(:@client, mock_client)
+    assert_same @user, @user.reload!
+    mock_client.verify
   end
 
   def test_group_names_extracts_cn_from_memberof

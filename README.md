@@ -125,6 +125,13 @@ user.updated_at         # => Time or nil (UTC)
 user.ldap_attrs         # => Hash     (raw LDAP attributes — all values are arrays)
 ```
 
+#### User actions
+
+```ruby
+user.change_password!("old", "new") # => self (reloaded) or false
+user.reload!                        # => self, with fresh ldap_attrs from LDAP
+```
+
 ### Groups
 #### Group API
 ```ruby
