@@ -8,8 +8,7 @@ Gem::Specification.new do |spec|
   spec.authors = ["Lee Hericks"]
   spec.email = ["lee.hericks@me.com"]
 
-  spec.summary = "TODO: Write a short summary, because RubyGems requires one."
-  spec.description = "TODO: Write a longer description or delete this line."
+  spec.summary = "Ruby client for Synology LDAP Server — authenticate users and query directory entries."
   spec.homepage = "TODO: Put your gem's website or public repo URL here."
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.2.0"
