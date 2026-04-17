@@ -77,16 +77,19 @@ All query methods are available on `Synology::LDAP::User` and `Synology::LDAP::G
 #### User API
 ```ruby
 Synology::LDAP::User.all                           # => Array<User>
-Synology::LDAP::User.active                        # => Array<User>  (shadowExpire != "1")
-Synology::LDAP::User.deactivated                   # => Array<User>  (shadowExpire == "1")
+Synology::LDAP::User.active                        # => Array<User>  (not deactivated and expiry not reached)
+Synology::LDAP::User.deactivated                   # => Array<User>  (deactivated or expiry date has passed)
 
 Synology::LDAP::User.find("alice")                 # => User or nil  (by uid / login name)
 Synology::LDAP::User.find_by(email: "a@b.com")     # => User or nil  (AND for multiple attrs)
 
-Synology::LDAP::User.authenticate("alice", "secret") # => User or nil
+Synology::LDAP::User.authenticate("alice", "secret")              # => User or nil
+Synology::LDAP::User.change_password("alice", "old", "new")       # => true or false
 ```
 
-**Note:** `authenticate` returns `nil` for deactivated accounts even if the password is correct. Synology's deactivated flag (`shadowExpire = "1"`) is not enforced at the LDAP protocol level — the bind itself succeeds — but this gem treats deactivated as an authentication failure.
+**Note:** `authenticate` returns `nil` for deactivated accounts even if the password is correct. Synology's deactivated status is not enforced at the LDAP protocol level — the bind itself succeeds — but this gem treats deactivated as an authentication failure.
+
+**Note:** `change_password` returns `false` if the old password is wrong. It binds as the user to verify the old password before performing the change — the service account bind is not used. On success it returns a truthy result and `password_changed_at` will reflect the new timestamp.
 
 #### User attributes
 

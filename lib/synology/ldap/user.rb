@@ -51,6 +51,10 @@ module Synology
           user = Synology::LDAP.client.authenticate(name, password)
           user&.deactivated? ? nil : user
         end
+
+        def change_password(name, old_password, new_password)
+          Synology::LDAP.client.change_password(name, old_password, new_password)
+        end
       end
 
       # Attributes

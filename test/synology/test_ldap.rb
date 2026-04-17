@@ -194,6 +194,26 @@ class TestUser < Minitest::Test
     assert_equal ["550e8400-e29b-41d4-a716-446655440000"], @user.ldap_attrs["entryuuid"]
   end
 
+  def test_change_password_returns_false_when_old_password_wrong
+    mock_client = Minitest::Mock.new
+    mock_client.expect(:change_password, false, ["alice", "wrong", "new"])
+    Synology::LDAP.instance_variable_set(:@client, mock_client)
+    assert_equal false, Synology::LDAP::User.change_password("alice", "wrong", "new")
+    mock_client.verify
+  ensure
+    Synology::LDAP.reset!
+  end
+
+  def test_change_password_returns_truthy_on_success
+    mock_client = Minitest::Mock.new
+    mock_client.expect(:change_password, true, ["alice", "old", "new"])
+    Synology::LDAP.instance_variable_set(:@client, mock_client)
+    assert Synology::LDAP::User.change_password("alice", "old", "new")
+    mock_client.verify
+  ensure
+    Synology::LDAP.reset!
+  end
+
   def test_authenticate_returns_nil_for_deactivated_user
     deactivated_attrs = @ldap_attrs.merge("shadowexpire" => ["1"])
     mock_client = Minitest::Mock.new

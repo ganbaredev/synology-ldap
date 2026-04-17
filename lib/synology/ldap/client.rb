@@ -21,6 +21,13 @@ module Synology
         find_user(name)
       end
 
+      # Password change — binds as the user to verify old_password, then uses RFC 3062 extended operation
+      def change_password(name, old_password, new_password)
+        ldap = build_ldap(auth: {method: :simple, username: user_dn(name), password: old_password})
+        return false unless ldap.bind
+        ldap.password_modify(dn: user_dn(name), new_password: new_password)
+      end
+
       # User queries
       def find_user(name)
         entry = search_users(Net::LDAP::Filter.eq("uid", name)).first
