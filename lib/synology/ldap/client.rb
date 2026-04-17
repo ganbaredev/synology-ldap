@@ -3,12 +3,13 @@
 module Synology
   module LDAP
     class Client
-      def initialize(host:, base_dn:, port: 389, tls: false, bind_dn: nil, bind_password: nil)
+      def initialize(host:, base_dn:, port: 389, encrypted: false, verify_cert: true, bind_name: nil, bind_password: nil)
         @host = host
         @base_dn = base_dn
         @port = port
-        @tls = tls
-        @bind_dn = bind_dn
+        @encrypted = encrypted
+        @verify_cert = verify_cert
+        @bind_name = bind_name
         @bind_password = bind_password
       end
 
@@ -88,16 +89,29 @@ module Synology
           base: @base_dn,
           auth: auth || service_auth
         }
-        opts[:encryption] = {method: :simple_tls} if @tls
+
+        if @encrypted
+          opts[:encryption] = {
+            method: :simple_tls,
+            tls_options: {
+              verify_mode: @verify_cert ? OpenSSL::SSL::VERIFY_PEER : OpenSSL::SSL::VERIFY_NONE
+            }
+          }
+        end
+
         Net::LDAP.new(opts)
       end
 
       def service_auth
-        if @bind_dn && @bind_password
-          {method: :simple, username: @bind_dn, password: @bind_password}
+        if @bind_password
+          {method: :simple, username: bind_dn, password: @bind_password}
         else
           {method: :anonymous}
         end
+      end
+
+      def bind_dn
+        user_dn(@bind_name)
       end
 
       def search_users(filter)

@@ -16,20 +16,20 @@ class TestConfiguration < Minitest::Test
   def test_defaults
     config = Synology::LDAP::Configuration.new
     assert_equal 389, config.port
-    assert_equal false, config.tls
+    assert_equal false, config.encrypted
   end
 
-  def test_tls_true_sets_port_to_636
+  def test_encrypted_true_sets_port_to_636
     config = Synology::LDAP::Configuration.new
-    config.tls = true
+    config.encrypted = true
     assert_equal 636, config.port
-    assert_equal true, config.tls
+    assert_equal true, config.encrypted
   end
 
-  def test_explicit_port_not_overridden_when_tls_enabled
+  def test_explicit_port_not_overridden_when_encrypted
     config = Synology::LDAP::Configuration.new
     config.port = 1389
-    config.tls = true
+    config.encrypted = true
     assert_equal 1389, config.port
   end
 

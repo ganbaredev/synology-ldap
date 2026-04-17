@@ -3,12 +3,13 @@
 module Synology
   module LDAP
     class Configuration
-      attr_accessor :host, :base_dn, :bind_dn, :bind_password
-      attr_reader :port, :tls
+      attr_accessor :host, :base_dn, :bind_name, :bind_password, :verify_cert
+      attr_reader :port, :encrypted
 
       def initialize
         @port = 389
-        @tls = false
+        @encrypted = false
+        @verify_cert = true
         @port_explicitly_set = false
       end
 
@@ -17,8 +18,8 @@ module Synology
         @port_explicitly_set = true
       end
 
-      def tls=(value)
-        @tls = value
+      def encrypted=(value)
+        @encrypted = value
         @port = 636 if value && !@port_explicitly_set
       end
     end

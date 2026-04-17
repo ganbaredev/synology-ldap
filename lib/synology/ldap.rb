@@ -18,8 +18,8 @@ module Synology
 
     class << self
       def configure
+        reset!
         yield configuration
-        @client = nil
       end
 
       def configuration
@@ -31,8 +31,9 @@ module Synology
           host: configuration.host,
           base_dn: configuration.base_dn,
           port: configuration.port,
-          tls: configuration.tls,
-          bind_dn: configuration.bind_dn,
+          encrypted: configuration.encrypted,
+          verify_cert: configuration.verify_cert,
+          bind_name: configuration.bind_name,
           bind_password: configuration.bind_password
         )
       end
