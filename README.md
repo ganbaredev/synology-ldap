@@ -1,39 +1,184 @@
 # Synology::LDAP
 
-TODO: Delete this and the text below, and describe your gem
+Ruby client for [Synology LDAP Server](https://www.synology.com/en-global/dsm/packages/DirectoryServer) — authenticate users and query directory entries (users and groups).
 
-Welcome to your new gem! In this directory, you'll find the files you need to be able to package up your Ruby library into a gem. Put your Ruby code in the file `lib/synology/ldap`. To experiment with that code, run `bin/console` for an interactive prompt.
+Synology LDAP Server is an OpenLDAP-based package using the RFC 2307 (`posixAccount` / `posixGroup`) and `inetOrgPerson` schemas. This gem wraps [net-ldap](https://github.com/ruby-ldap/ruby-net-ldap) with a clean Ruby API suited for Rails applications.
 
 ## Installation
 
-TODO: Replace `UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG` with your gem name right after releasing it to RubyGems.org. Please do not do it earlier due to security reasons. Alternatively, replace this section with instructions to install your gem from git if you don't plan to release to RubyGems.org.
-
-Install the gem and add to the application's Gemfile by executing:
-
-```bash
-bundle add UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
+```ruby
+gem "synology-ldap"
 ```
 
-If bundler is not being used to manage dependencies, install the gem by executing:
+## Configuration
 
-```bash
-gem install UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
+```ruby
+Synology::LDAP.configure do |c|
+  c.host          = "nas.example.com"       # required (Settings > FQDN or IP address)
+  c.base_dn       = "dc=synology,dc=local"  # required (Settings > Authentication Information > Base DN)
+  c.port          = 389                     # default: 389 (auto 636 when encrypted: true)
+  c.encrypted     = false                   # default: false, set true if "Force clients to use encrypted connections" is checked
+  c.verify_cert   = true                    # default: true, set false to skip TLS certificate verification
+  c.bind_name     = "user"                  # required if "Disallow anonymous binds" is checked
+  c.bind_password = "pass"                  # required if "Disallow anonymous binds" is checked
+end
+```
+
+`bind_name` / `bind_password` are required when Synology's "Disallow anonymous binds" is enabled (recommended). Any valid LDAP user can serve as the bind account — Synology's underlying OpenLDAP grants read access to the full directory to any authenticated bind, regardless of group membership. `authenticate` does not use the service account — it binds directly as the user being authenticated.
+
+**Firewall note:** Because any valid user credential grants full directory read access over the LDAP protocol, restrict ports 389 and 636 to trusted application servers only. The LDAP port should never be reachable from user devices or the public internet.
+
+Each call to `configure` starts from a fresh default configuration. To access the configuration object directly: `Synology::LDAP.configuration`.
+
+### Rails initializer
+
+#### With environment variables
+
+```ruby
+# config/initializers/synology_ldap.rb
+Synology::LDAP.configure do |c|
+  c.host          = ENV["LDAP_HOST"]
+  c.base_dn       = ENV["LDAP_BASE_DN"]
+  c.encrypted     = true
+  c.bind_name     = ENV["LDAP_BIND_NAME"]
+  c.bind_password = ENV["LDAP_BIND_PASSWORD"]
+end
+```
+
+#### With Rails credentials
+
+`bind_name` and `bind_password` are sensitive and well-suited for Rails encrypted credentials.
+
+```ruby
+# config/initializers/synology_ldap.rb
+Synology::LDAP.configure do |c|
+  c.host          = "synology.local"
+  c.base_dn       = "dc=synology,dc=local"
+  c.encrypted     = true
+  c.bind_name     = Rails.application.credentials.dig(:synology, :ldap, :bind_name)
+  c.bind_password = Rails.application.credentials.dig(:synology, :ldap, :bind_password)
+end
+```
+
+Credentials structure (`rails credentials:edit`):
+
+```yaml
+synology:
+  ldap:
+    bind_name: ldap_service_account
+    bind_password: secret
 ```
 
 ## Usage
 
-TODO: Write usage instructions here
+All query methods are available on `Synology::LDAP::User` and `Synology::LDAP::Group` and operate against the default client configured above.
+
+### Users
+#### User API
+```ruby
+Synology::LDAP::User.all                           # => Array<User>
+Synology::LDAP::User.active                        # => Array<User>  (shadowExpire != "1")
+Synology::LDAP::User.deactivated                   # => Array<User>  (shadowExpire == "1")
+
+Synology::LDAP::User.find("alice")                 # => User or nil  (by uid / login name)
+Synology::LDAP::User.find_by(email: "a@b.com")     # => User or nil  (AND for multiple attrs)
+
+Synology::LDAP::User.authenticate("alice", "secret") # => User or nil
+```
+
+**Note:** `authenticate` returns `nil` for deactivated accounts even if the password is correct. Synology's deactivated flag (`shadowExpire = "1"`) is not enforced at the LDAP protocol level — the bind itself succeeds — but this gem treats deactivated as an authentication failure.
+
+#### User attributes
+
+```ruby
+# User information
+user.name               # => String
+user.description        # => String
+user.email              # => String
+user.deactivated?       # => Boolean
+
+# User groups
+user.groups             # => Array<Group>   (LDAP search — avoid in loops)
+user.group_names        # => Array<String>  (read from memberof on user entry — no extra query)
+
+# More
+user.employee_number    # => String
+user.department         # => String
+user.employee_type      # => String
+user.title              # => String
+user.work_phone         # => String
+user.home_phone         # => String
+user.mobile_phone       # => String
+user.address            # => String
+user.birthday           # => Date or nil
+
+# User management information
+user.dn                 # => String   (full distinguished name, e.g. uid=alice,cn=users,dc=synology,dc=local)
+user.uuid               # => String   (entryUUID — stable across renames)
+user.password_changed_at # => Time or nil (UTC)
+user.created_at         # => Time or nil (UTC)
+user.updated_at         # => Time or nil (UTC)
+user.ldap_attrs         # => Hash     (raw LDAP attributes — all values are arrays)
+```
+
+### Groups
+#### Group API
+```ruby
+Synology::LDAP::Group.all                          # => Array<Group>
+Synology::LDAP::Group.find("admins")               # => Group or nil  (by cn / group name)
+Synology::LDAP::Group.find_by(description: "ops*") # => Group or nil  (wildcards supported)
+```
+
+#### Group attributes
+
+```ruby
+# Group information
+group.name          # => String   (cn)
+group.description   # => String
+
+# Group membership
+group.members           # => Array<User>   (resolves memberUid — one query per member)
+
+group.subgroups         # => Array<Group>  (nested groups via member DN references)
+group.subgroup_names    # => Array<String> (read from ldap_attrs — no extra query)
+
+group.parent_groups     # => Array<Group>  (groups this group belongs to)
+group.parent_group_names # => Array<String> (read from memberof on group entry — no extra query)
+
+# Group management information
+group.dn            # => String   (full distinguished name, e.g. cn=admins,cn=groups,dc=synology,dc=local)
+group.uuid          # => String
+group.created_at    # => Time or nil (UTC)
+group.updated_at    # => Time or nil (UTC)
+group.ldap_attrs    # => Hash     (raw LDAP attributes)
+```
+
+## Error handling
+
+This gem surfaces two categories of errors:
+
+**Authentication failure** — `User.authenticate` returns `nil` when credentials are wrong. It does not raise.
+
+**Connection / protocol errors** — `Net::LDAP::Error` (and subclasses such as `Net::LDAP::ConnectionRefusedError`) are raised for network failures, TLS errors, or unexpected server responses. These propagate from any query method and should be rescued at the application boundary.
+
+```ruby
+begin
+  user = Synology::LDAP::User.authenticate(name, password)
+rescue Net::LDAP::Error => e
+  # server unreachable, TLS handshake failed, etc.
+  Rails.logger.error("LDAP connection error: #{e.message}")
+  nil
+end
+```
 
 ## Development
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
-
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and the created tag, and push the `.gem` file to [rubygems.org](https://rubygems.org).
-
-## Contributing
-
-Bug reports and pull requests are welcome on GitHub at https://github.com/[USERNAME]/synology-ldap.
+```bash
+bin/setup          # install dependencies
+bundle exec rake   # run tests + linter
+bin/console        # interactive prompt
+```
 
 ## License
 
-The gem is available as open source under the terms of the [MIT License](https://opensource.org/licenses/MIT).
+MIT
