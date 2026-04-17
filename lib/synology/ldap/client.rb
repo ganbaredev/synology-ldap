@@ -37,11 +37,16 @@ module Synology
       end
 
       def active_users
-        search_users(Net::LDAP::Filter.present("uid") & ~Net::LDAP::Filter.eq("shadowExpire", "1")).filter_map { |e| build_user(e) }
+        today = (Time.now.to_i / 86400).to_s
+        filter = Net::LDAP::Filter.present("uid") &
+          (Net::LDAP::Filter.eq("shadowExpire", "-1") | Net::LDAP::Filter.ge("shadowExpire", today))
+        search_users(filter).filter_map { |e| build_user(e) }
       end
 
       def deactivated_users
-        search_users(Net::LDAP::Filter.eq("shadowExpire", "1")).filter_map { |e| build_user(e) }
+        yesterday = (Time.now.to_i / 86400 - 1).to_s
+        filter = ~Net::LDAP::Filter.eq("shadowExpire", "-1") & Net::LDAP::Filter.le("shadowExpire", yesterday)
+        search_users(filter).filter_map { |e| build_user(e) }
       end
 
       # Group queries

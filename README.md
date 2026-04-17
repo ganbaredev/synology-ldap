@@ -95,7 +95,8 @@ Synology::LDAP::User.authenticate("alice", "secret") # => User or nil
 user.name               # => String
 user.description        # => String
 user.email              # => String
-user.deactivated?       # => Boolean
+user.deactivated?       # => Boolean  (true if account is deactivated or expiry date has passed)
+user.deactivates_after  # => Date or nil  (future expiry date, nil if not set or already deactivated)
 
 # User groups
 user.groups             # => Array<Group>   (LDAP search — avoid in loops)

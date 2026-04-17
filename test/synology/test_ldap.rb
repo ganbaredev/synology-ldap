@@ -67,6 +67,7 @@ class TestUser < Minitest::Test
       "title" => ["Engineer"],
       "departmentnumber" => ["Engineering"],
       "telephonenumber" => ["555-1234"],
+      "shadowexpire" => ["-1"],
       "apple-birthday" => ["19900315000000Z"],
       "pwdchangedtime" => ["20230101120000Z"],
       "createtimestamp" => ["20200601000000Z"],
@@ -107,13 +108,51 @@ class TestUser < Minitest::Test
     assert_equal "555-1234", @user.work_phone
   end
 
-  def test_deactivated_false_by_default
+  def test_deactivated_false_when_shadowexpire_is_minus_one
     assert_equal false, @user.deactivated?
+  end
+
+  def test_deactivated_false_when_shadowexpire_absent
+    user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs.reject { |k, _| k == "shadowexpire" }, client: nil)
+    assert_equal false, user.deactivated?
   end
 
   def test_deactivated_true_when_shadowexpire_is_1
     user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs.merge("shadowexpire" => ["1"]), client: nil)
     assert_equal true, user.deactivated?
+  end
+
+  def test_deactivated_true_when_shadowexpire_is_past_date
+    past_days = (Time.now.to_i / 86400) - 1
+    user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs.merge("shadowexpire" => [past_days.to_s]), client: nil)
+    assert_equal true, user.deactivated?
+  end
+
+  def test_deactivated_false_when_shadowexpire_is_today
+    today = (Time.now.to_i / 86400)
+    user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs.merge("shadowexpire" => [today.to_s]), client: nil)
+    assert_equal false, user.deactivated?
+  end
+
+  def test_deactivated_false_when_shadowexpire_is_future_date
+    future_days = (Time.now.to_i / 86400) + 30
+    user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs.merge("shadowexpire" => [future_days.to_s]), client: nil)
+    assert_equal false, user.deactivated?
+  end
+
+  def test_deactivates_after_returns_nil_when_not_set
+    assert_nil @user.deactivates_after
+  end
+
+  def test_deactivates_after_returns_nil_when_already_deactivated
+    user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs.merge("shadowexpire" => ["1"]), client: nil)
+    assert_nil user.deactivates_after
+  end
+
+  def test_deactivates_after_returns_future_date
+    future_days = (Time.now.to_i / 86400) + 30
+    user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs.merge("shadowexpire" => [future_days.to_s]), client: nil)
+    assert_equal Date.new(1970, 1, 1) + future_days, user.deactivates_after
   end
 
   def test_birthday_parses_to_date

@@ -111,7 +111,17 @@ module Synology
       end
 
       def deactivated?
-        ldap_attr(:deactivated) == "1"
+        val = ldap_attr(:deactivated)
+        return false if val.nil? || val == "-1"
+        Integer(val) < Time.now.to_i / 86400
+      end
+
+      def deactivates_after
+        val = ldap_attr(:deactivated)
+        return nil if val.nil? || val == "-1"
+        days = Integer(val)
+        return nil if days < Time.now.to_i / 86400
+        Date.new(1970, 1, 1) + days
       end
 
       def password_changed_at
