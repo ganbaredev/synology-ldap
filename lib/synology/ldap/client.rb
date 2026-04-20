@@ -137,13 +137,13 @@ module Synology
 
       def search_users(filter)
         entries = []
-        build_ldap.search(base: users_base, filter: filter, attributes: %w[* entryUUID pwdChangedTime createTimestamp modifyTimestamp]) { |e| entries << e }
+        build_ldap.search(base: users_base, filter: filter, attributes: %w[* entryUUID pwdChangedTime createTimestamp modifyTimestamp], ignore_server_caps: true) { |e| entries << e }
         entries
       end
 
       def search_groups(filter)
         entries = []
-        build_ldap.search(base: groups_base, filter: filter, attributes: %w[* entryUUID createTimestamp modifyTimestamp]) { |e| entries << e }
+        build_ldap.search(base: groups_base, filter: filter, attributes: %w[* entryUUID createTimestamp modifyTimestamp], ignore_server_caps: true) { |e| entries << e }
         entries
       end
 
