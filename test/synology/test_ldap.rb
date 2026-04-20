@@ -326,6 +326,16 @@ class TestGroup < Minitest::Test
     assert_equal ["alice", "bob"], @group.ldap_attrs["memberuid"]
   end
 
+  def test_members_fetches_all_in_one_query
+    alice = Synology::LDAP::User.new(ldap_attrs: {"uid" => ["alice"]}, client: nil)
+    bob = Synology::LDAP::User.new(ldap_attrs: {"uid" => ["bob"]}, client: nil)
+    mock_client = Minitest::Mock.new
+    mock_client.expect(:members_of_group, [alice, bob], [["alice", "bob"]])
+    @group.instance_variable_set(:@client, mock_client)
+    assert_equal [alice, bob], @group.members
+    mock_client.verify
+  end
+
   def test_reload_updates_ldap_attrs
     fresh_attrs = @ldap_attrs.merge("description" => ["Updated"])
     fresh_group = Synology::LDAP::Group.new(ldap_attrs: fresh_attrs, client: nil)

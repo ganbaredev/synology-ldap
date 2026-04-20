@@ -63,7 +63,7 @@ module Synology
 
       # Relationships
       def members
-        Array(@ldap_attrs["memberuid"]).filter_map { |uid| @client.find_user(uid) }
+        @client.members_of_group(Array(@ldap_attrs["memberuid"]))
       end
 
       def subgroups

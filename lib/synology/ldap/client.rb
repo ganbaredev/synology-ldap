@@ -35,7 +35,7 @@ module Synology
       end
 
       def find_user_by(ldap_attrs)
-        entry = search_users(build_filter(ldap_attrs)).first
+        entry = search_users(build_and_filter(ldap_attrs)).first
         build_user(entry) if entry
       end
 
@@ -63,7 +63,7 @@ module Synology
       end
 
       def find_group_by(ldap_attrs)
-        entry = search_groups(build_filter(ldap_attrs)).first
+        entry = search_groups(build_and_filter(ldap_attrs)).first
         build_group(entry) if entry
       end
 
@@ -78,6 +78,11 @@ module Synology
 
       def groups_containing_group(group_dn)
         search_groups(Net::LDAP::Filter.eq("member", group_dn)).filter_map { |e| build_group(e) }
+      end
+
+      def members_of_group(uids)
+        return [] if uids.empty?
+        search_users(build_or_filter("uid", uids)).filter_map { |e| build_user(e) }
       end
 
       private
@@ -138,11 +143,15 @@ module Synology
         entries
       end
 
-      def build_filter(attrs)
+      def build_and_filter(attrs)
         attrs.reduce(nil) do |combined, (attr, value)|
           condition = Net::LDAP::Filter.eq(attr.to_s, value.to_s)
           combined ? combined & condition : condition
         end
+      end
+
+      def build_or_filter(attr, values)
+        values.map { |v| Net::LDAP::Filter.eq(attr.to_s, v.to_s) }.reduce(:|)
       end
 
       def entry_to_hash(entry)
