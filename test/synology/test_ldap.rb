@@ -144,12 +144,18 @@ class TestUser < Minitest::Test
     assert_nil @user.deactivates_after
   end
 
-  def test_deactivates_after_returns_nil_when_already_deactivated
+  def test_deactivates_after_returns_nil_for_immediate_deactivation
     user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs.merge("shadowexpire" => ["1"]), client: nil)
     assert_nil user.deactivates_after
   end
 
-  def test_deactivates_after_returns_future_date
+  def test_deactivates_after_returns_date_for_past_expiry
+    past_days = (Time.now.to_i / 86400) - 10
+    user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs.merge("shadowexpire" => [past_days.to_s]), client: nil)
+    assert_equal Date.new(1970, 1, 1) + past_days, user.deactivates_after
+  end
+
+  def test_deactivates_after_returns_date_for_future_expiry
     future_days = (Time.now.to_i / 86400) + 30
     user = Synology::LDAP::User.new(ldap_attrs: @ldap_attrs.merge("shadowexpire" => [future_days.to_s]), client: nil)
     assert_equal Date.new(1970, 1, 1) + future_days, user.deactivates_after
