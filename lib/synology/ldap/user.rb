@@ -152,7 +152,7 @@ module Synology
       # Actions
 
       def change_password!(old_password, new_password)
-        result = Synology::LDAP.client.change_password(name, old_password, new_password)
+        result = @client.change_password(name, old_password, new_password)
         result ? reload! : false
       end
 

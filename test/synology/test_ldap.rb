@@ -174,11 +174,9 @@ class TestUser < Minitest::Test
   def test_instance_change_password_returns_false_on_failure
     mock_client = Minitest::Mock.new
     mock_client.expect(:change_password, false, ["alice", "old", "new"])
-    Synology::LDAP.instance_variable_set(:@client, mock_client)
+    @user.instance_variable_set(:@client, mock_client)
     assert_equal false, @user.change_password!("old", "new")
     mock_client.verify
-  ensure
-    Synology::LDAP.reset!
   end
 
   def test_instance_change_password_reloads_and_returns_self_on_success
@@ -188,13 +186,10 @@ class TestUser < Minitest::Test
     mock_client.expect(:change_password, true, ["alice", "old", "new"])
     mock_client.expect(:find_user, fresh_user, ["alice"])
     @user.instance_variable_set(:@client, mock_client)
-    Synology::LDAP.instance_variable_set(:@client, mock_client)
     result = @user.change_password!("old", "new")
     assert_same @user, result
     assert_equal Time.utc(2026, 1, 1, 0, 0, 0), @user.password_changed_at
     mock_client.verify
-  ensure
-    Synology::LDAP.reset!
   end
 
   def test_reload_updates_ldap_attrs
