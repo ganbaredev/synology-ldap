@@ -85,6 +85,10 @@ module Synology
         search_users(build_or_filter("uid", uids)).filter_map { |e| build_user(e) }
       end
 
+      def inspect
+        "#<#{self.class} host=#{@host.inspect} port=#{@port} base_dn=#{@base_dn.inspect}>"
+      end
+
       private
 
       def users_base
