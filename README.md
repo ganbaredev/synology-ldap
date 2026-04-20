@@ -148,7 +148,7 @@ group.name          # => String   (cn)
 group.description   # => String
 
 # Group membership
-group.members           # => Array<User>   (resolves memberUid — one query per member)
+group.members           # => Array<User>   (resolves memberUid — single query for all members)
 
 group.subgroups         # => Array<Group>  (nested groups via member DN references)
 group.subgroup_names    # => Array<String> (read from ldap_attrs — no extra query)
