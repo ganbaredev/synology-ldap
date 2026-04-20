@@ -164,6 +164,12 @@ group.updated_at    # => Time or nil (UTC)
 group.ldap_attrs    # => Hash     (raw LDAP attributes)
 ```
 
+#### Group actions
+
+```ruby
+group.reload!       # => self, with fresh ldap_attrs from LDAP
+```
+
 ## Error handling
 
 This gem surfaces two categories of errors:

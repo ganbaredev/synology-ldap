@@ -331,6 +331,26 @@ class TestGroup < Minitest::Test
     assert_equal ["alice", "bob"], @group.ldap_attrs["memberuid"]
   end
 
+  def test_reload_updates_ldap_attrs
+    fresh_attrs = @ldap_attrs.merge("description" => ["Updated"])
+    fresh_group = Synology::LDAP::Group.new(ldap_attrs: fresh_attrs, client: nil)
+    mock_client = Minitest::Mock.new
+    mock_client.expect(:find_group, fresh_group, ["admins"])
+    @group.instance_variable_set(:@client, mock_client)
+    @group.reload!
+    assert_equal "Updated", @group.description
+    mock_client.verify
+  end
+
+  def test_reload_returns_self
+    fresh_group = Synology::LDAP::Group.new(ldap_attrs: @ldap_attrs, client: nil)
+    mock_client = Minitest::Mock.new
+    mock_client.expect(:find_group, fresh_group, ["admins"])
+    @group.instance_variable_set(:@client, mock_client)
+    assert_same @group, @group.reload!
+    mock_client.verify
+  end
+
   def test_subgroups_filters_group_dns
     ldap_attrs = @ldap_attrs.merge(
       "member" => [

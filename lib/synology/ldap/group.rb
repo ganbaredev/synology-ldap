@@ -53,6 +53,14 @@ module Synology
         parse_time(ldap_attr(:updated_at))
       end
 
+      # Actions
+
+      def reload!
+        fresh = @client.find_group(name)
+        @ldap_attrs = fresh.ldap_attrs if fresh
+        self
+      end
+
       # Relationships
       def members
         Array(@ldap_attrs["memberuid"]).filter_map { |uid| @client.find_user(uid) }
