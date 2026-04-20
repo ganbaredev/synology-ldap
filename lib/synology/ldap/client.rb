@@ -58,17 +58,17 @@ module Synology
 
       # Group queries
       def find_group(name)
-        entry = search_groups(Net::LDAP::Filter.eq("cn", name)).first
+        entry = search_groups(Net::LDAP::Filter.eq("objectClass", "posixGroup") & Net::LDAP::Filter.eq("cn", name)).first
         build_group(entry) if entry
       end
 
       def find_group_by(ldap_attrs)
-        entry = search_groups(build_and_filter(ldap_attrs)).first
+        entry = search_groups(Net::LDAP::Filter.eq("objectClass", "posixGroup") & build_and_filter(ldap_attrs)).first
         build_group(entry) if entry
       end
 
       def all_groups
-        search_groups(Net::LDAP::Filter.present("cn")).filter_map { |e| build_group(e) }
+        search_groups(Net::LDAP::Filter.eq("objectClass", "posixGroup")).filter_map { |e| build_group(e) }
       end
 
       # Relationship queries — called by value object instance methods
