@@ -22,6 +22,10 @@ module Synology
         @encrypted = value
         @port = 636 if value && !@port_explicitly_set
       end
+
+      def inspect
+        "#<#{self.class} host=#{@host.inspect} port=#{@port} base_dn=#{@base_dn.inspect} encrypted=#{@encrypted} verify_cert=#{@verify_cert} bind_name=#{@bind_name.inspect}>"
+      end
     end
   end
 end
