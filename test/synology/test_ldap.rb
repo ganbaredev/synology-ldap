@@ -56,6 +56,80 @@ class TestConfiguration < Minitest::Test
   end
 end
 
+class TestClient < Minitest::Test
+  FakeResult = Struct.new(:code, :message)
+
+  class FakeLDAP
+    def initialize(entries: [], code: 0, message: "Success")
+      @entries = entries
+      @code = code
+      @message = message
+    end
+
+    def search(**)
+      @entries.each { |e| yield e }
+    end
+
+    def get_operation_result
+      FakeResult.new(@code, @message)
+    end
+  end
+
+  def setup
+    # port 1 on localhost fails instantly if a guard is missing and a real connection is attempted
+    @client = Synology::LDAP::Client.new(host: "127.0.0.1", port: 1, base_dn: "dc=synology,dc=local")
+  end
+
+  def test_authenticate_returns_nil_for_empty_password
+    assert_nil @client.authenticate("alice", "")
+  end
+
+  def test_authenticate_returns_nil_for_nil_password
+    assert_nil @client.authenticate("alice", nil)
+  end
+
+  def test_authenticate_returns_nil_for_empty_name
+    assert_nil @client.authenticate("", "secret")
+  end
+
+  def test_change_password_returns_false_for_empty_old_password
+    assert_equal false, @client.change_password("alice", "", "new")
+  end
+
+  def test_change_password_returns_false_for_nil_old_password
+    assert_equal false, @client.change_password("alice", nil, "new")
+  end
+
+  def test_change_password_returns_false_for_empty_new_password
+    assert_equal false, @client.change_password("alice", "old", "")
+  end
+
+  def test_search_raises_on_failure_result
+    fake = FakeLDAP.new(code: 4, message: "Size Limit Exceeded")
+    @client.stub(:build_ldap, fake) do
+      error = assert_raises(Synology::LDAP::Error) { @client.find_user("alice") }
+      assert_match(/Size Limit Exceeded/, error.message)
+    end
+  end
+
+  def test_search_raises_on_failed_service_bind
+    fake = FakeLDAP.new(code: 49, message: "Invalid Credentials")
+    @client.stub(:build_ldap, fake) do
+      assert_raises(Synology::LDAP::Error) { @client.all_users }
+    end
+  end
+
+  def test_search_returns_entries_on_success
+    entry = Net::LDAP::Entry.new("uid=alice,cn=users,dc=synology,dc=local")
+    entry["uid"] = ["alice"]
+    fake = FakeLDAP.new(entries: [entry])
+    @client.stub(:build_ldap, fake) do
+      user = @client.find_user("alice")
+      assert_equal "alice", user.name
+    end
+  end
+end
+
 class TestUser < Minitest::Test
   def setup
     @ldap_attrs = {

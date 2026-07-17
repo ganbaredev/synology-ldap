@@ -15,6 +15,10 @@ module Synology
 
       # Authentication — binds directly as the user, then fetches their attributes
       def authenticate(name, password)
+        # A blank password would be sent as an RFC 4513 unauthenticated bind,
+        # which some servers accept as a successful anonymous bind
+        return nil if name.to_s.empty? || password.to_s.empty?
+
         ldap = build_ldap(auth: {method: :simple, username: user_dn(name), password: password})
         return nil unless ldap.bind
 
@@ -23,6 +27,8 @@ module Synology
 
       # Password change — binds as the user to verify old_password, then uses RFC 3062 extended operation
       def change_password(name, old_password, new_password)
+        return false if name.to_s.empty? || old_password.to_s.empty? || new_password.to_s.empty?
+
         ldap = build_ldap(auth: {method: :simple, username: user_dn(name), password: old_password})
         return false unless ldap.bind
         ldap.password_modify(dn: user_dn(name), new_password: new_password)
@@ -136,14 +142,23 @@ module Synology
       end
 
       def search_users(filter)
-        entries = []
-        build_ldap.search(base: users_base, filter: filter, attributes: %w[* entryUUID pwdChangedTime createTimestamp modifyTimestamp], ignore_server_caps: true) { |e| entries << e }
-        entries
+        search(base: users_base, filter: filter, attributes: %w[* entryUUID pwdChangedTime createTimestamp modifyTimestamp])
       end
 
       def search_groups(filter)
+        search(base: groups_base, filter: filter, attributes: %w[* entryUUID createTimestamp modifyTimestamp])
+      end
+
+      def search(base:, filter:, attributes:)
+        ldap = build_ldap
         entries = []
-        build_ldap.search(base: groups_base, filter: filter, attributes: %w[* entryUUID createTimestamp modifyTimestamp], ignore_server_caps: true) { |e| entries << e }
+        ldap.search(base: base, filter: filter, attributes: attributes, ignore_server_caps: true) { |e| entries << e }
+
+        result = ldap.get_operation_result
+        unless result.code == Net::LDAP::ResultCodeSuccess
+          raise Error, "LDAP search failed: #{result.message} (code #{result.code})"
+        end
+
         entries
       end
 

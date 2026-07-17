@@ -89,7 +89,9 @@ Synology::LDAP::User.change_password("alice", "old", "new")       # => true or f
 
 **Note:** `authenticate` returns `nil` for deactivated accounts even if the password is correct. Synology's deactivated status is not enforced at the LDAP protocol level — the bind itself succeeds — but this gem treats deactivated as an authentication failure.
 
-**Note:** `change_password` returns `false` if the old password is wrong. It binds as the user to verify the old password before performing the change — the service account bind is not used. On success it returns a truthy result and `password_changed_at` will reflect the new timestamp.
+**Note:** `authenticate` returns `nil` for a blank (`nil` or empty) name or password without contacting the server. An empty password would otherwise be sent as an RFC 4513 *unauthenticated bind*, which some LDAP servers accept as a successful anonymous bind — the classic LDAP authentication bypass. The gem rejects it client-side rather than relying on server configuration.
+
+**Note:** `change_password` returns `false` if the old password is wrong, or if any argument is blank. It binds as the user to verify the old password before performing the change — the service account bind is not used. On success it returns a truthy result and `password_changed_at` will reflect the new timestamp.
 
 #### User attributes
 
@@ -172,9 +174,11 @@ group.reload!       # => self, with fresh ldap_attrs from LDAP
 
 ## Error handling
 
-This gem surfaces two categories of errors:
+This gem surfaces three categories of errors:
 
 **Authentication failure** — `User.authenticate` returns `nil` when credentials are wrong. It does not raise.
+
+**Search failures** — `Synology::LDAP::Error` is raised when the server returns a non-success result for a query, instead of silently returning partial or empty results. This catches misconfiguration (e.g. `Invalid Credentials (code 49)` when anonymous binds are disallowed but no `bind_name`/`bind_password` is configured) and truncation (`Size Limit Exceeded (code 4)` when the directory exceeds the server's search size limit).
 
 **Connection / protocol errors** — `Net::LDAP::Error` (and subclasses such as `Net::LDAP::ConnectionRefusedError`) are raised for network failures, TLS errors, or unexpected server responses. These propagate from any query method and should be rescued at the application boundary.
 
