@@ -49,17 +49,15 @@ module Synology
         search_users(Net::LDAP::Filter.present("uid")).filter_map { |e| build_user(e) }
       end
 
+      # shadowExpire has no ORDERING matching rule in Synology's OpenLDAP schema,
+      # so server-side >=/<= filters evaluate as Undefined and match nothing —
+      # compare client-side instead
       def active_users
-        today = (Time.now.to_i / 86400).to_s
-        filter = Net::LDAP::Filter.present("uid") &
-          (Net::LDAP::Filter.eq("shadowExpire", "-1") | Net::LDAP::Filter.ge("shadowExpire", today))
-        search_users(filter).filter_map { |e| build_user(e) }
+        all_users.reject(&:deactivated?)
       end
 
       def deactivated_users
-        yesterday = (Time.now.to_i / 86400 - 1).to_s
-        filter = ~Net::LDAP::Filter.eq("shadowExpire", "-1") & Net::LDAP::Filter.le("shadowExpire", yesterday)
-        search_users(filter).filter_map { |e| build_user(e) }
+        all_users.select(&:deactivated?)
       end
 
       # Group queries

@@ -191,6 +191,31 @@ class TestClient < Minitest::Test
     dn = @client.send(:user_dn, "evil,cn=admins")
     assert_equal 'uid=evil\,cn=admins,cn=users,dc=synology,dc=local', dn
   end
+
+  def test_active_and_deactivated_users_partition_all_users
+    future = (Time.now.to_i / 86400 + 30).to_s
+    entries = [
+      user_entry("alice", "-1"),        # never expires
+      user_entry("bob", future),        # future expiry — still active
+      user_entry("carol", "1"),         # deactivated in Synology UI
+      user_entry("dave", "10000"),      # expiry date long past
+      user_entry("erin", nil)           # no shadowExpire attribute
+    ]
+    fake = FakeLDAP.new(entries: entries)
+    @client.stub(:build_ldap, fake) do
+      assert_equal %w[alice bob erin], @client.active_users.map(&:name)
+      assert_equal %w[carol dave], @client.deactivated_users.map(&:name)
+    end
+  end
+
+  private
+
+  def user_entry(uid, shadow_expire)
+    entry = Net::LDAP::Entry.new("uid=#{uid},cn=users,dc=synology,dc=local")
+    entry["uid"] = [uid]
+    entry["shadowExpire"] = [shadow_expire] if shadow_expire
+    entry
+  end
 end
 
 class TestConfigurationInspect < Minitest::Test
