@@ -3,10 +3,10 @@
 module Synology
   module LDAP
     class Client
-      def initialize(host:, base_dn:, port: 389, encrypted: false, verify_cert: true, bind_name: nil, bind_password: nil)
+      def initialize(host:, base_dn:, port: nil, encrypted: false, verify_cert: true, bind_name: nil, bind_password: nil)
         @host = host
         @base_dn = base_dn
-        @port = port
+        @port = port || (encrypted ? 636 : 389)
         @encrypted = encrypted
         @verify_cert = verify_cert
         @bind_name = bind_name
