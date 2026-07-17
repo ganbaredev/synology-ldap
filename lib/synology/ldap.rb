@@ -2,6 +2,7 @@
 
 require "zeitwerk"
 require "net/ldap"
+require "net/ldap/dn"
 
 module Synology; end
 

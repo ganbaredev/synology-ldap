@@ -60,13 +60,16 @@ class TestClient < Minitest::Test
   FakeResult = Struct.new(:code, :message)
 
   class FakeLDAP
+    attr_reader :last_search_args
+
     def initialize(entries: [], code: 0, message: "Success")
       @entries = entries
       @code = code
       @message = message
     end
 
-    def search(**)
+    def search(**args)
+      @last_search_args = args
       @entries.each { |e| yield e }
     end
 
@@ -78,6 +81,21 @@ class TestClient < Minitest::Test
   def setup
     # port 1 on localhost fails instantly if a guard is missing and a real connection is attempted
     @client = Synology::LDAP::Client.new(host: "127.0.0.1", port: 1, base_dn: "dc=synology,dc=local")
+  end
+
+  def test_port_defaults_to_389
+    client = Synology::LDAP::Client.new(host: "nas.local", base_dn: "dc=synology,dc=local")
+    assert_includes client.inspect, "port=389"
+  end
+
+  def test_port_defaults_to_636_when_encrypted
+    client = Synology::LDAP::Client.new(host: "nas.local", base_dn: "dc=synology,dc=local", encrypted: true)
+    assert_includes client.inspect, "port=636"
+  end
+
+  def test_explicit_port_not_overridden_when_encrypted
+    client = Synology::LDAP::Client.new(host: "nas.local", base_dn: "dc=synology,dc=local", port: 1636, encrypted: true)
+    assert_includes client.inspect, "port=1636"
   end
 
   def test_authenticate_returns_nil_for_empty_password
@@ -127,6 +145,62 @@ class TestClient < Minitest::Test
       user = @client.find_user("alice")
       assert_equal "alice", user.name
     end
+  end
+
+  def test_find_user_escapes_filter_metacharacters
+    fake = FakeLDAP.new
+    @client.stub(:build_ldap, fake) do
+      @client.find_user("*")
+    end
+    assert_includes fake.last_search_args[:filter].to_s, '(uid=\2A)'
+  end
+
+  def test_find_group_escapes_filter_metacharacters
+    fake = FakeLDAP.new
+    @client.stub(:build_ldap, fake) do
+      @client.find_group("*")
+    end
+    assert_includes fake.last_search_args[:filter].to_s, '(cn=\2A)'
+  end
+
+  def test_find_by_keeps_wildcard_support
+    fake = FakeLDAP.new
+    @client.stub(:build_ldap, fake) do
+      @client.find_user_by("mail" => "*@example.com")
+    end
+    assert_includes fake.last_search_args[:filter].to_s, "(mail=*@example.com)"
+  end
+
+  def test_user_queries_are_constrained_to_posix_accounts
+    fake = FakeLDAP.new
+    @client.stub(:build_ldap, fake) do
+      @client.find_user_by("name" => "*")
+    end
+    assert_equal "(&(objectClass=posixAccount)(name=*))", fake.last_search_args[:filter].to_s
+  end
+
+  def test_group_queries_are_constrained_to_posix_groups
+    fake = FakeLDAP.new
+    @client.stub(:build_ldap, fake) do
+      @client.groups_for_user("alice")
+    end
+    assert_equal "(&(objectClass=posixGroup)(memberUid=alice))", fake.last_search_args[:filter].to_s
+  end
+
+  def test_user_dn_escapes_dn_special_characters
+    dn = @client.send(:user_dn, "evil,cn=admins")
+    assert_equal 'uid=evil\,cn=admins,cn=users,dc=synology,dc=local', dn
+  end
+end
+
+class TestConfigurationInspect < Minitest::Test
+  def test_inspect_does_not_expose_bind_password
+    config = Synology::LDAP::Configuration.new
+    config.host = "nas.local"
+    config.bind_name = "service"
+    config.bind_password = "s3cret"
+    refute_includes config.inspect, "s3cret"
+    assert_includes config.inspect, "nas.local"
   end
 end
 

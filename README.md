@@ -87,6 +87,8 @@ Synology::LDAP::User.authenticate("alice", "secret")              # => User or n
 Synology::LDAP::User.change_password("alice", "old", "new")       # => true or false
 ```
 
+**Note:** `find` matches the name exactly — LDAP filter metacharacters (`*`, `(`, `)`, `\`) are escaped, so `find("*")` searches for a literal `*` instead of matching an arbitrary user. The same applies to `Group.find`. Use `find_by` when you want wildcard matching, e.g. `find_by(name: "a*")`.
+
 **Note:** `authenticate` returns `nil` for deactivated accounts even if the password is correct. Synology's deactivated status is not enforced at the LDAP protocol level — the bind itself succeeds — but this gem treats deactivated as an authentication failure.
 
 **Note:** `authenticate` returns `nil` for a blank (`nil` or empty) name or password without contacting the server. An empty password would otherwise be sent as an RFC 4513 *unauthenticated bind*, which some LDAP servers accept as a successful anonymous bind — the classic LDAP authentication bypass. The gem rejects it client-side rather than relying on server configuration.

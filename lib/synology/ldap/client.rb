@@ -36,7 +36,7 @@ module Synology
 
       # User queries
       def find_user(name)
-        entry = search_users(Net::LDAP::Filter.eq("uid", name)).first
+        entry = search_users(exact_eq("uid", name)).first
         build_user(entry) if entry
       end
 
@@ -64,26 +64,26 @@ module Synology
 
       # Group queries
       def find_group(name)
-        entry = search_groups(Net::LDAP::Filter.eq("objectClass", "posixGroup") & Net::LDAP::Filter.eq("cn", name)).first
+        entry = search_groups(exact_eq("cn", name)).first
         build_group(entry) if entry
       end
 
       def find_group_by(ldap_attrs)
-        entry = search_groups(Net::LDAP::Filter.eq("objectClass", "posixGroup") & build_and_filter(ldap_attrs)).first
+        entry = search_groups(build_and_filter(ldap_attrs)).first
         build_group(entry) if entry
       end
 
       def all_groups
-        search_groups(Net::LDAP::Filter.eq("objectClass", "posixGroup")).filter_map { |e| build_group(e) }
+        search_groups(Net::LDAP::Filter.present("cn")).filter_map { |e| build_group(e) }
       end
 
       # Relationship queries — called by value object instance methods
       def groups_for_user(user_name)
-        search_groups(Net::LDAP::Filter.eq("memberUid", user_name)).filter_map { |e| build_group(e) }
+        search_groups(exact_eq("memberUid", user_name)).filter_map { |e| build_group(e) }
       end
 
       def groups_containing_group(group_dn)
-        search_groups(Net::LDAP::Filter.eq("member", group_dn)).filter_map { |e| build_group(e) }
+        search_groups(exact_eq("member", group_dn)).filter_map { |e| build_group(e) }
       end
 
       def members_of_group(uids)
@@ -106,7 +106,7 @@ module Synology
       end
 
       def user_dn(name)
-        "uid=#{name},#{users_base}"
+        "uid=#{Net::LDAP::DN.escape(name.to_s)},#{users_base}"
       end
 
       def build_ldap(auth: nil)
@@ -141,12 +141,15 @@ module Synology
         user_dn(@bind_name)
       end
 
+      # The objectClass constraint keeps non-account entries under the search
+      # base — the cn=users container itself, or any future non-user entry —
+      # from ever matching a user query (same for groups below)
       def search_users(filter)
-        search(base: users_base, filter: filter, attributes: %w[* entryUUID pwdChangedTime createTimestamp modifyTimestamp])
+        search(base: users_base, filter: Net::LDAP::Filter.eq("objectClass", "posixAccount") & filter, attributes: %w[* entryUUID pwdChangedTime createTimestamp modifyTimestamp])
       end
 
       def search_groups(filter)
-        search(base: groups_base, filter: filter, attributes: %w[* entryUUID createTimestamp modifyTimestamp])
+        search(base: groups_base, filter: Net::LDAP::Filter.eq("objectClass", "posixGroup") & filter, attributes: %w[* entryUUID createTimestamp modifyTimestamp])
       end
 
       def search(base:, filter:, attributes:)
@@ -162,6 +165,13 @@ module Synology
         entries
       end
 
+      # Exact-match equality — escapes filter metacharacters so "*" matches
+      # literally instead of acting as a wildcard (find_by keeps wildcard support
+      # via build_and_filter, which does not escape)
+      def exact_eq(attr, value)
+        Net::LDAP::Filter.eq(attr, Net::LDAP::Filter.escape(value.to_s))
+      end
+
       def build_and_filter(attrs)
         attrs.reduce(nil) do |combined, (attr, value)|
           condition = Net::LDAP::Filter.eq(attr.to_s, value.to_s)
@@ -170,7 +180,7 @@ module Synology
       end
 
       def build_or_filter(attr, values)
-        values.map { |v| Net::LDAP::Filter.eq(attr.to_s, v.to_s) }.reduce(:|)
+        values.map { |v| exact_eq(attr.to_s, v) }.reduce(:|)
       end
 
       def entry_to_hash(entry)
